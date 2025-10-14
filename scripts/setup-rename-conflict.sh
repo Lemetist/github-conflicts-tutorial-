@@ -10,7 +10,32 @@ if [ ! -d .git ]; then
     exit 1
 fi
 
-echo "📝 Создаём файл для демонстрации..."
+# Убедимся, что мы на ветке main
+if ! git rev-parse --verify main >/dev/null 2>&1; then
+    echo "❌ Ветка main не существует. Создайте её сначала."
+    exit 1
+fi
+
+# Сохраняем незакоммиченные изменения если есть
+git stash push -m "Временное сохранение перед демо rename конфликта" 2>/dev/null || true
+
+# Удаляем старые тестовые ветки если они есть
+git branch -D rename-to-greetings 2>/dev/null || true
+git branch -D rename-to-welcome 2>/dev/null || true
+
+# Удаляем файлы если они существуют в main
+for file in examples/original.py examples/greetings.py examples/welcome.py; do
+    if [ -f "$file" ]; then
+        git rm -f "$file" 2>/dev/null || rm -f "$file"
+    fi
+done
+git commit -m "Очистка перед демо rename" -q 2>/dev/null || true
+
+echo "📝 Переключаемся на main..."
+git checkout main -q
+
+echo "📝 Создаём базовую ветку с файлом..."
+git checkout -b temp-base -q
 
 # Создаём файл
 cat > examples/original.py << 'EOF'
@@ -23,22 +48,25 @@ if __name__ == "__main__":
 EOF
 
 git add examples/original.py
-git commit -m "Добавлен файл original.py"
+git commit -m "Добавлен файл original.py" -q
 
 # Создаём ветку где файл будет переименован в greetings.py
 echo "📝 Создаём ветку rename-to-greetings..."
-git checkout -b rename-to-greetings
+git checkout -b rename-to-greetings -q
 
 git mv examples/original.py examples/greetings.py
-git commit -m "Переименовали original.py в greetings.py"
+git commit -m "Переименовали original.py в greetings.py" -q
 
-# Возвращаемся в main и переименовываем в другое имя
-echo "📝 Возвращаемся в main и создаём ветку rename-to-welcome..."
-git checkout main
-git checkout -b rename-to-welcome
+# Возвращаемся на temp-base и переименовываем в другое имя
+echo "📝 Создаём ветку rename-to-welcome..."
+git checkout temp-base -q
+git checkout -b rename-to-welcome -q
 
 git mv examples/original.py examples/welcome.py
-git commit -m "Переименовали original.py в welcome.py"
+git commit -m "Переименовали original.py в welcome.py" -q
+
+# Удаляем временную ветку
+git branch -D temp-base 2>/dev/null || true
 
 echo ""
 echo "✅ Ветки для конфликта переименования созданы!"
@@ -57,4 +85,9 @@ echo "   2. Выберите одно из имён файла"
 echo "   3. Удалите ненужный файл если появились оба"
 echo "   4. git add ."
 echo "   5. git commit"
+echo ""
+echo "🔄 Чтобы вернуться к начальному состоянию:"
+echo "   git merge --abort  # если в процессе merge"
+echo "   git checkout main"
+echo "   git branch -D rename-to-greetings rename-to-welcome"
 echo ""

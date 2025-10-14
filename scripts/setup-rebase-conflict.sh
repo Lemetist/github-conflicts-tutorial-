@@ -10,10 +10,26 @@ if [ ! -d .git ]; then
     exit 1
 fi
 
-echo "📝 Создаём базовую ветку main с несколькими коммитами..."
-git checkout main
+# Убедимся, что мы на ветке main
+if ! git rev-parse --verify main >/dev/null 2>&1; then
+    echo "❌ Ветка main не существует. Создайте её сначала."
+    exit 1
+fi
 
-# Добавляем первый коммит
+# Сохраняем незакоммиченные изменения если есть
+git stash push -m "Временное сохранение перед демо rebase конфликта" 2>/dev/null || true
+
+# Удаляем старые тестовые ветки если они есть
+git branch -D feature-rebase 2>/dev/null || true
+
+echo "📝 Переключаемся на main..."
+git checkout main -q
+
+# Создаём временную ветку для базы
+echo "📝 Создаём базу для feature ветки..."
+git checkout -b temp-base -q
+
+# Добавляем базовый коммит с исходной конфигурацией
 cat > examples/config.json << 'EOF'
 {
   "app": {
@@ -31,11 +47,11 @@ cat > examples/config.json << 'EOF'
 EOF
 
 git add examples/config.json
-git commit -m "Базовая конфигурация приложения"
+git commit -m "Базовая конфигурация для rebase демо" -q
 
-# Создаём feature ветку от этого момента
+# Создаём feature ветку от этой базы
 echo "📝 Создаём feature ветку..."
-git checkout -b feature-rebase
+git checkout -b feature-rebase -q
 
 # Делаем изменения в feature ветке
 cat > examples/config.json << 'EOF'
@@ -55,11 +71,11 @@ cat > examples/config.json << 'EOF'
 EOF
 
 git add examples/config.json
-git commit -m "Обновление версии и окружения в feature"
+git commit -m "Обновление версии и окружения в feature" -q
 
-# Возвращаемся в main и делаем конфликтующие изменения
-echo "📝 Добавляем конфликтующие изменения в main..."
-git checkout main
+# Возвращаемся в temp-base и создаем изменения которые будут в main
+echo "📝 Создаём конфликтующие изменения для main..."
+git checkout temp-base -q
 
 cat > examples/config.json << 'EOF'
 {
@@ -78,10 +94,13 @@ cat > examples/config.json << 'EOF'
 EOF
 
 git add examples/config.json
-git commit -m "Обновление порта и версии в main"
+git commit -m "Обновление порта и версии (будет конфликт с feature)" -q
 
-# Возвращаемся в feature ветку
-git checkout feature-rebase
+# Переключаемся обратно на feature ветку
+git checkout feature-rebase -q
+
+# Удаляем временную ветку
+git branch -D temp-base 2>/dev/null || true
 
 echo ""
 echo "✅ Ветки для rebase конфликта созданы!"
@@ -101,4 +120,9 @@ echo "   4. git rebase --continue"
 echo ""
 echo "⚠️ Или отмените rebase:"
 echo "   git rebase --abort"
+echo ""
+echo "🔄 Чтобы вернуться к начальному состоянию:"
+echo "   git rebase --abort  # если в процессе rebase"
+echo "   git checkout main"
+echo "   git branch -D feature-rebase"
 echo ""
