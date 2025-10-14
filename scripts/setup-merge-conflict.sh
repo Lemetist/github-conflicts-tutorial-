@@ -10,8 +10,21 @@ if [ ! -d .git ]; then
     exit 1
 fi
 
-# Сохраняем текущую ветку
-CURRENT_BRANCH=$(git branch --show-current)
+# Убедимся, что мы на ветке main
+if ! git rev-parse --verify main >/dev/null 2>&1; then
+    echo "❌ Ветка main не существует. Создайте её сначала."
+    exit 1
+fi
+
+# Сохраняем незакоммиченные изменения если есть
+git stash push -m "Временное сохранение перед демо конфликта" 2>/dev/null || true
+
+# Удаляем старые тестовые ветки если они есть
+git branch -D feature-1 2>/dev/null || true
+git branch -D feature-2 2>/dev/null || true
+
+echo "📝 Переключаемся на main..."
+git checkout main
 
 echo "📝 Создаём ветку feature-1..."
 git checkout -b feature-1
@@ -28,14 +41,14 @@ cat > examples/simple.txt << 'EOF'
 EOF
 
 git add examples/simple.txt
-git commit -m "Изменения в feature-1"
+git commit -m "Изменения в feature-1" -q
 
 echo "📝 Возвращаемся в main и создаём ветку feature-2..."
-git checkout main
+git checkout main -q
 
-git checkout -b feature-2
+git checkout -b feature-2 -q
 
-# Изменяем тот же файл в feature-2
+# Изменяем тот же файл в feature-2 (конфликтующие изменения)
 cat > examples/simple.txt << 'EOF'
 Это простой текстовый файл для демонстрации конфликтов.
 
@@ -47,11 +60,12 @@ cat > examples/simple.txt << 'EOF'
 EOF
 
 git add examples/simple.txt
-git commit -m "Изменения в feature-2"
+git commit -m "Изменения в feature-2" -q
 
 echo ""
 echo "✅ Конфликтующие ветки созданы!"
 echo ""
+echo "📚 Текущая ветка: feature-2"
 echo "📚 Теперь попробуйте слить ветки:"
 echo "   git merge feature-1"
 echo ""
@@ -64,4 +78,8 @@ echo "   3. Выберите нужный вариант или объедини
 echo "   4. Удалите маркеры конфликта"
 echo "   5. git add examples/simple.txt"
 echo "   6. git commit"
+echo ""
+echo "🔄 Чтобы вернуться к начальному состоянию:"
+echo "   git checkout main"
+echo "   git branch -D feature-1 feature-2"
 echo ""
