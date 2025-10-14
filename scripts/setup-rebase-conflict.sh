@@ -25,11 +25,11 @@ git branch -D feature-rebase 2>/dev/null || true
 echo "📝 Переключаемся на main..."
 git checkout main -q
 
-# Создаём временную ветку для базы
-echo "📝 Создаём базу для feature ветки..."
+# Создаём временную базовую ветку
+echo "📝 Создаём общую базу..."
 git checkout -b temp-base -q
 
-# Добавляем базовый коммит с исходной конфигурацией
+# Создаём базовую версию config.json
 cat > examples/config.json << 'EOF'
 {
   "app": {
@@ -49,7 +49,7 @@ EOF
 git add examples/config.json
 git commit -m "Базовая конфигурация для rebase демо" -q
 
-# Создаём feature ветку от этой базы
+# Создаём feature ветку от базы
 echo "📝 Создаём feature ветку..."
 git checkout -b feature-rebase -q
 
@@ -73,10 +73,14 @@ EOF
 git add examples/config.json
 git commit -m "Обновление версии и окружения в feature" -q
 
-# Возвращаемся в temp-base и создаем изменения которые будут в main
-echo "📝 Создаём конфликтующие изменения для main..."
-git checkout temp-base -q
+# Возвращаемся на main и добавляем туда конфликтующий коммит
+echo "📝 Добавляем конфликтующие изменения в main..."
+git checkout main -q
 
+# Мержим temp-base в main (чтобы main имел базовую версию)
+git merge temp-base --no-edit -q
+
+# Теперь создаем конфликтующий коммит в main
 cat > examples/config.json << 'EOF'
 {
   "app": {
@@ -94,18 +98,21 @@ cat > examples/config.json << 'EOF'
 EOF
 
 git add examples/config.json
-git commit -m "Обновление порта и версии (будет конфликт с feature)" -q
-
-# Переключаемся обратно на feature ветку
-git checkout feature-rebase -q
+git commit -m "Обновление порта и версии в main (конфликт с feature)" -q
 
 # Удаляем временную ветку
 git branch -D temp-base 2>/dev/null || true
+
+# Переключаемся на feature ветку
+git checkout feature-rebase -q
 
 echo ""
 echo "✅ Ветки для rebase конфликта созданы!"
 echo ""
 echo "📚 Текущая ветка: feature-rebase"
+echo "📚 История:"
+echo "   - main имеет: version 1.5.0, port 8080, environment staging"
+echo "   - feature-rebase имеет: version 2.0.0, port 3000, environment production"
 echo ""
 echo "💡 Попробуйте сделать rebase на main:"
 echo "   git rebase main"
@@ -125,4 +132,5 @@ echo "🔄 Чтобы вернуться к начальному состоян�
 echo "   git rebase --abort  # если в процессе rebase"
 echo "   git checkout main"
 echo "   git branch -D feature-rebase"
+echo "   # Восстановить исходный config.json при необходимости"
 echo ""
