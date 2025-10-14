@@ -1,9 +1,9 @@
 {
   "app": {
     "name": "ConflictDemo",
-    "version": "1.0.0",
-    "port": 3000,
-    "environment": "development"
+    "version": "1.5.0",
+    "port": 8080,
+    "environment": "staging"
   },
   "database": {
     "host": "localhost",
