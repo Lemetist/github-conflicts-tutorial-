@@ -17,6 +17,7 @@ def main():
     result = calculate_sum(5, 3)
     print(f"Результат: {result}")
     print(greet("Разработчик"))
+    print(greet("Разработчик"))
 
 if __name__ == "__main__":
     main()
